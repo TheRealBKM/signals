@@ -229,19 +229,20 @@ function viewBuy(d) {
 }
 
 /* ---------- You own ---------- */
+const NOT_US = "not listed in the US";
 function ownRow(h) {
   const facts = [
     h.shares != null && ["Shares", null, h.shares.toLocaleString("en-GB", { maximumFractionDigits: 4 })], h.paid != null && ["Average price paid", null, cash(h.paid, h.currency)],
     h.close != null && ["Last close", null, cash(h.close)], h.value != null && h.cost != null && ["Gain or loss", null, (h.value > h.cost ? "+" : "") + cash(h.value - h.cost, h.money)],
     h.sell_above != null && ["Counts as overvalued above", "One of the things that sets off a sell signal", cash(h.sell_above)], ...numbers(h)];
-  const [b, p] = expander("h" + h.ticker, [el("span", { class: "name" }, h.name), el("span", { class: "sub" }, h.ticker + (h.sell.length ? "" : h.cant_check ? ", can't check" : ", no sell signal"))], more(facts));
+  const [b, p] = expander("h" + h.ticker, [el("span", { class: "name" }, h.name), el("span", { class: "sub" }, h.ticker + (h.sell.length || h.cant_check ? "" : ", no sell signal"))], more(facts));
   const side = h.gain == null ? null : el("span", { class: h.gain >= 0 ? "up" : "down" }, pct(h.gain, true, 1));
   return el("li", null, el("div", { class: "row" }, b, el("div", { class: "worth" }, el("b", null, h.value != null ? cash(h.value, h.money) : h.close != null ? cash(h.close) : "n/a"), side)),
     h.sell.length > 0 && el("p", { class: "why" }, h.sell.map(r => r[0].toUpperCase() + r.slice(1)).join(". ") + "."),
-    h.cant_check && el("p", { class: "why" }, "No sell signals for this one: " + h.cant_check + "."), p);
+    h.cant_check && h.cant_check !== NOT_US && el("p", { class: "why" }, h.cant_check[0].toUpperCase() + h.cant_check.slice(1) + "."), p);
 }
 function viewOwn(d) {
-  const sell = d.holdings.filter(h => h.sell.length), keep = d.holdings.filter(h => !h.sell.length), sums = {};
+  const sell = d.holdings.filter(h => h.sell.length), keep = d.holdings.filter(h => !h.sell.length && !h.cant_check), blind = d.holdings.filter(h => !h.sell.length && h.cant_check), sums = {};
   for (const h of d.holdings) if (h.value != null && h.cost != null) { const s = sums[h.money] ||= { v: 0, c: 0 }; s.v += h.value; s.c += h.cost; }
   if (!d.holdings.length) return [el("h2", null, d.linked ? "You don't own any shares yet" : "Trading 212 isn't linked yet"),
     el("p", null, d.linked ? "Shares you buy on Trading 212 show up here after the next morning run." : "Add T212_KEY and T212_SECRET to your repository's secrets on GitHub, then run Morning stock signals again.")];
@@ -250,7 +251,8 @@ function viewOwn(d) {
       el("span", { class: s.v >= s.c ? "up" : "down" }, `${s.v >= s.c ? "Up" : "Down"} ${cash(Math.abs(s.v - s.c), m)} (${pct(Math.abs(s.v / s.c - 1), false, 1)})`))),
     d.holdings_from && el("p", { class: "lead" }, "From Trading 212 at " + new Date(d.holdings_from).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + " on " + date(d.holdings_from) + "."),
     sell.length > 0 && [el("h2", null, "Sell signals"), el("ul", null, sell.map(ownRow))],
-    keep.length > 0 && [el("h2", null, sell.length ? "Everything else" : "Nothing to sell"), el("ul", null, keep.map(ownRow))],
+    keep.length > 0 && [el("h2", null, "No sell signal"), el("p", null, "Checked, and nothing suggests selling."), el("ul", null, keep.map(ownRow))],
+    blind.length > 0 && [el("h2", null, "Not checked"), el("p", null, "This app can only judge US companies with five years of full accounts. It won't send sell signals for these, whatever happens to them."), el("ul", null, blind.map(ownRow))],
   ];
 }
 
