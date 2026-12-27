@@ -16,7 +16,7 @@
 <style>
 :root {
   --shelf: #ffffff; --strip: #eef1f6; --ink: #14213d; --soft: #566079; --line: #d6dce7;
-  --sticker: #ffd60a; --on-sticker: #14213d; --sell: #c1121f; --on-sell: #ffffff; --up: #1d6b3a;
+  --sticker: #0e7c90; --on-sticker: #ffffff; --sell: #c1121f; --on-sell: #ffffff; --up: #1d6b3a;
   --figures: "DIN Alternate", Bahnschrift, "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
   --text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
   color-scheme: light dark;
@@ -34,8 +34,8 @@ button { background: none; border: 0; padding: 0; text-align: left; cursor: poin
 a { color: inherit; text-underline-offset: 3px; }
 main, header, .notice, #setup { max-width: 40rem; margin-inline: auto; }
 
-/* The top of the screen takes the colour of the news: yellow for a new buy, red for a sell, plain when it's quiet. */
-.top { padding: calc(env(safe-area-inset-top) + 1rem) 0 1.1rem; background: var(--strip); }
+/* The top of the screen takes the colour of the news: teal for a new buy, red for a sell, plain when it's quiet. */
+.top { padding: calc(env(safe-area-inset-top) + 2.25rem) 0 1.1rem; background: var(--strip); }
 .top.buy { background: var(--sticker); color: var(--on-sticker); }
 .top.sell { background: var(--sell); color: var(--on-sell); }
 header { padding-inline: 1.25rem; display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; align-items: start; }
@@ -61,7 +61,7 @@ li { border-bottom: 1px solid var(--line); }
 .sub { display: block; color: var(--soft); font-size: .9rem; margin-top: .15rem; }
 .why { padding: 0 1.25rem .85rem; margin-top: -.3rem; font-size: .92rem; }
 
-/* The yellow price sticker. Tap it to copy the price. */
+/* The teal price sticker. Tap it to copy the price. */
 .sticker { background: var(--sticker); color: var(--on-sticker); padding: .38rem .65rem .3rem; border-radius: 3px; min-width: 6.4rem; min-height: 48px; text-align: right; }
 .sticker span { display: block; font-size: .74rem; line-height: 1.1; font-weight: 600; }
 .sticker b { display: block; font: 700 1.55rem/1.1 var(--figures); font-variant-numeric: tabular-nums; }
