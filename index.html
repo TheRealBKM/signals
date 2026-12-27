@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Signals</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<!-- The page may only ever talk to GitHub, so nothing on it can send your token anywhere else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.github.com; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Signals">
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+:root {
+  --shelf: #ffffff; --strip: #eef1f6; --ink: #14213d; --soft: #566079; --line: #d6dce7;
+  --sticker: #ffd60a; --on-sticker: #14213d; --sell: #c1121f; --on-sell: #ffffff; --up: #1d6b3a;
+  --figures: "DIN Alternate", Bahnschrift, "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  --text: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --shelf: #101a30; --strip: #1a2742; --ink: #eef2fa; --soft: #a5b0c8; --line: #2c3b5a; --sell: #e5383b; --up: #7ed19a; }
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; background: var(--shelf); }
+body { font: 500 1rem/1.4 var(--text); color: var(--ink); background: var(--shelf); min-height: 100dvh; overflow-wrap: break-word; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+a { color: inherit; text-underline-offset: 3px; }
+main, header, .notice, #setup { max-width: 40rem; margin-inline: auto; }
+
+/* The top of the screen takes the colour of the news: yellow for a new buy, red for a sell, plain when it's quiet. */
+.top { padding: calc(env(safe-area-inset-top) + 1rem) 0 1.1rem; background: var(--strip); }
+.top.buy { background: var(--sticker); color: var(--on-sticker); }
+.top.sell { background: var(--sell); color: var(--on-sell); }
+header { padding-inline: 1.25rem; display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; align-items: start; }
+h1 { font: 700 2.1rem/1.08 var(--figures); letter-spacing: -.01em; text-wrap: balance; }
+h1 span { display: inline-block; white-space: pre; }
+header p { grid-column: 1 / -1; margin-top: .5rem; font-size: .9rem; }
+#refresh { width: 44px; height: 44px; margin: -.35rem -.6rem 0 0; display: grid; place-items: center; }
+#refresh svg { width: 24px; height: 24px; }
+#refresh[aria-busy=true] svg { animation: turn .9s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { #refresh[aria-busy=true] svg { animation: none; opacity: .4; } }
+
+.notice { padding: .9rem 1.25rem; border-bottom: 1px solid var(--line); font-size: .95rem; }
+.notice button { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; min-height: 32px; }
+main { padding: 0 0 calc(env(safe-area-inset-bottom) + 6.5rem); }
+h2 { font: 600 1.1rem/1.3 var(--text); padding: 1.6rem 1.25rem .15rem; }
+h2 + p, .lead { padding: 0 1.25rem .5rem; color: var(--soft); font-size: .92rem; }
+ul { list-style: none; padding: 0; }
+li { border-bottom: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .9rem; align-items: center; padding: .85rem 1.25rem; }
+.open { min-height: 48px; width: 100%; }
+.name { display: block; font-weight: 600; font-size: 1.06rem; line-height: 1.25; }
+.sub { display: block; color: var(--soft); font-size: .9rem; margin-top: .15rem; }
+.why { padding: 0 1.25rem .85rem; margin-top: -.3rem; font-size: .92rem; }
+
+/* The yellow price sticker. Tap it to copy the price. */
+.sticker { background: var(--sticker); color: var(--on-sticker); padding: .38rem .65rem .3rem; border-radius: 3px; min-width: 6.4rem; min-height: 48px; text-align: right; }
+.sticker span { display: block; font-size: .74rem; line-height: 1.1; font-weight: 600; }
+.sticker b { display: block; font: 700 1.55rem/1.1 var(--figures); font-variant-numeric: tabular-nums; }
+.sticker.fresh { transform: rotate(-2.5deg); }
+.sticker.careful { background: none; color: inherit; box-shadow: inset 0 0 0 2px var(--sticker); }
+.sticker:active { transform: scale(.96); }
+.sticker.red { background: var(--sell); color: var(--on-sell); }
+.worth { text-align: right; font-variant-numeric: tabular-nums; }
+.worth b { display: block; font: 700 1.3rem/1.15 var(--figures); }
+.worth span { font-size: .9rem; }
+.up { color: var(--up); } .down { color: var(--sell); }
+@media (prefers-color-scheme: dark) { .down { color: #ff8a8c; } }
+
+.more { padding: 0 1.25rem 1.1rem; }
+dl { display: grid; grid-template-columns: 1fr auto; font-size: .95rem; }
+dt, dd { padding: .5rem 0; border-top: 1px solid var(--line); }
+dt small { display: block; color: var(--soft); font-size: .82rem; }
+dd { text-align: right; font: 700 1.15rem/1.3 var(--figures); font-variant-numeric: tabular-nums; }
+.acts { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .7rem; }
+.act { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .95rem; border-radius: 3px; background: var(--strip); font-weight: 600; font-size: .95rem; text-decoration: none; }
+.total { padding: 1.4rem 1.25rem .4rem; }
+.total b { display: block; font: 700 2.4rem/1.05 var(--figures); font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+th, td { padding: .7rem .5rem; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+th { font-weight: 600; font-size: .85rem; color: var(--soft); vertical-align: bottom; }
+th:first-child, td:first-child { text-align: left; padding-left: 1.25rem; } th:last-child, td:last-child { padding-right: 1.25rem; }
+td small { display: block; color: var(--soft); }
+.foot { padding: 1.6rem 1.25rem 0; color: var(--soft); font-size: .88rem; }
+.foot button { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+
+nav { position: fixed; inset: auto 0 0; background: var(--shelf); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+nav div { max-width: 40rem; margin: auto; display: grid; grid-template-columns: repeat(3, 1fr); }
+nav button { min-height: 58px; text-align: center; font-weight: 600; color: var(--soft); border-top: 3px solid transparent; }
+nav button[aria-selected=true] { color: var(--ink); border-top-color: var(--ink); }
+.count { display: inline-block; min-width: 1.35rem; padding: 0 .35rem; margin-left: .3rem; border-radius: 1rem; background: var(--sell); color: var(--on-sell); font-size: .82rem; line-height: 1.35rem; text-align: center; }
+
+#setup { padding: calc(env(safe-area-inset-top) + 2rem) 1.25rem 3rem; }
+#setup p { margin-top: .8rem; } #setup label { display: block; margin-top: 1.2rem; font-weight: 600; }
+#setup input { width: 100%; height: 50px; margin-top: .35rem; padding: 0 .8rem; font-size: 1rem; background: var(--strip); border: 1px solid var(--soft); border-radius: 3px; }
+#setup .go { width: 100%; min-height: 52px; margin-top: 1.5rem; background: var(--sticker); color: var(--on-sticker); text-align: center; font-weight: 700; border-radius: 3px; }
+#setup .go:disabled { opacity: .55; }
+#setup .err { color: var(--sell); font-weight: 600; } @media (prefers-color-scheme: dark) { #setup .err { color: #ff8a8c; } }
+#toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 5rem); transform: translateX(-50%); background: var(--ink); color: var(--shelf); padding: .6rem 1rem; border-radius: 3px; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s; }
+#toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<section id="setup" hidden>
+  <h1>Link this phone to your signals</h1>
+  <p>Your signals live in your private GitHub repository. This page needs a read-only token to show them. The token is stored on this phone and only ever sent to GitHub.</p>
+  <p><a id="make" target="_blank" rel="noopener">Create the token on GitHub</a>. Under Repository access, choose Only select repositories and pick <b id="pick">stock-signals</b>.</p>
+  <form id="form">
+    <label>Token<input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" required></label>
+    <label>GitHub username<input id="owner" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+    <label>Repository<input id="repo" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="stock-signals" required></label>
+    <p class="err" id="err" role="alert" hidden></p>
+    <button class="go" id="go">Link this phone</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <div class="top" id="top"><header>
+    <h1 id="news"></h1>
+    <button id="refresh" aria-label="Check for updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.6"/><path d="M20 4v7h-7"/></svg></button>
+    <p id="when"></p>
+  </header></div>
+  <div class="notice" id="notice" role="status" hidden></div>
+  <main id="view" tabindex="-1"></main>
+  <nav><div role="tablist">
+    <button role="tab" id="t-buy" aria-controls="view">To buy</button>
+    <button role="tab" id="t-own" aria-controls="view">You own</button>
+    <button role="tab" id="t-results" aria-controls="view">Results</button>
+  </div></nav>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  drop(k) { try { localStorage.removeItem(k); } catch {} },
+};
+// Builds elements with plain text only, so nothing in the data can run as code.
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e[k] = v; else e.setAttribute(k, v === true ? "" : v);
+  }
+  e.append(...kids.flat().filter(x => x != null && x !== false));
+  return e;
+}
+const num = (n, d = 2) => Number(n).toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
+const SIGN = { USD: "$", GBP: "£", EUR: "€" };
+const cash = (n, cur = "USD") => n == null ? "n/a" : cur === "GBX" ? num(n, 1) + "p" : (n < 0 ? "−" : "") + (SIGN[cur] ? SIGN[cur] + num(Math.abs(n)) : num(Math.abs(n)) + " " + cur);
+const pct = (x, sign, d = 0) => x == null ? "n/a" : (x < 0 && +(x * 100).toFixed(d) !== 0 ? "−" : sign && x > 0 ? "+" : "") + num(Math.abs(x * 100), d) + "%";
+const date = (s, o = { weekday: "long", day: "numeric", month: "long" }) => new Date(s.length === 10 ? s + "T12:00" : s).toLocaleDateString("en-GB", o);
+const plural = (n, one, many = one + "s") => n + " " + (n === 1 ? one : many);
+
+let link = store.get("link"), data = store.get("last"), tab = "buy", problem = null;
+const opened = new Set();
+
+let toastTimer;
+function toast(text) { $("toast").textContent = text; $("toast").classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("on"), 1600); }
+async function copy(text) { try { await navigator.clipboard.writeText(text); toast("Copied " + text); } catch { toast("Couldn't copy. It's " + text); } }
+
+async function load(l) {
+  let r;
+  try {
+    r = await fetch(`https://api.github.com/repos/${encodeURIComponent(l.owner)}/${encodeURIComponent(l.repo)}/contents/data.json`,
+      { headers: { Authorization: "Bearer " + l.token, Accept: "application/vnd.github.raw+json" }, cache: "no-store" });
+  } catch { throw { text: "No connection to GitHub." }; }
+  if (r.status === 401) throw { text: "GitHub didn't accept the token. It may have expired, or not been copied in full.", token: true };
+  if (r.status === 403 || r.status === 429) throw { text: "GitHub refused. The token needs Contents: Read-only for " + l.repo + ".", token: true };
+  if (r.status === 404) throw { text: "GitHub can't find your signals. Check the token has access to " + l.repo + ", and that Morning stock signals has run since you updated it.", token: true };
+  if (!r.ok) throw { text: "GitHub isn't working properly right now (code " + r.status + ")." };
+  try { return await r.json(); } catch { throw { text: "The signals file couldn't be read. Run Morning stock signals again on GitHub." }; }
+}
+
+/* ---------- To buy ---------- */
+function more(facts, acts) {
+  return el("div", { class: "more" }, el("dl", null, facts.filter(Boolean).flatMap(([a, note, v]) => [el("dt", null, a, note && el("small", null, note)), el("dd", null, v)])),
+    acts && el("div", { class: "acts" }, acts));
+}
+const secLink = s => s.link && s.link.startsWith("https://www.sec.gov/") && el("a", { class: "act", href: s.link, target: "_blank", rel: "noopener" }, "Read its accounts");
+const month = s => date(s, { month: "short", year: "numeric" });
+const numbers = s => s.multiple === undefined ? [] : [
+  ["Profit multiple", "Price divided by yearly profit", s.multiple == null ? "n/a" : num(s.multiple, 0) + "x"],
+  ["Cash yield", "Spare cash each year, against the price", pct(s.cash_yield, false, 1)],
+  ["Return on capital", "Yearly profit on the money in the business", s.return_on_capital >= 1 ? "100%+" : pct(s.return_on_capital)],
+  ["Price over the past year", null, pct(s.year, true)],
+  ["Latest accounts used", null, month(s.accounts)]];
+
+function expander(key, label, body) {
+  const panel = "p-" + key, b = el("button", { class: "open", "aria-expanded": String(opened.has(key)), "aria-controls": panel }, label);
+  const p = el("div", { id: panel, hidden: !opened.has(key) }, body);
+  b.onclick = () => { const now = !opened.has(key); now ? opened.add(key) : opened.delete(key); p.hidden = !now; b.setAttribute("aria-expanded", String(now)); };
+  return [b, p];
+}
+
+function buyRow(s) {
+  const past = s.close > s.limit, room = s.cheap_up_to / s.close - 1;
+  const [b, p] = expander("b" + s.ticker, [el("span", { class: "name" }, s.name),
+    el("span", { class: "sub" }, s.ticker + (s.new ? ", new today" : "") + (s.owned ? ", you own it" : "")), el("span", { class: "sub" }, "Cheap up to " + cash(s.cheap_up_to))],
+    more([["Last close", null, cash(s.close)], ["Room before it stops being cheap", null, room > 0 ? pct(room) : "None"], ...numbers(s)],
+      [el("button", { class: "act", onclick: () => copy(s.ticker) }, "Copy " + s.ticker), secLink(s)]));
+  return el("li", null, el("div", { class: "row" }, b,
+    el("button", { class: "sticker" + (s.caution ? " careful" : "") + (s.new ? " fresh" : ""), "aria-label": `Copy limit price ${cash(s.limit)} for ${s.name}`, onclick: () => copy(s.limit.toFixed(2)) },
+      el("span", null, "Limit"), el("b", null, cash(s.limit)))),
+    s.caution && el("p", { class: "why" }, s.caution[0].toUpperCase() + s.caution.slice(1) + "."),
+    past && el("p", { class: "why" }, `Closed at ${cash(s.close)}, above its cheap price. Only buy if it falls back.`), p);
+}
+function viewBuy(d) {
+  const order = l => [...l.filter(s => s.new), ...l.filter(s => !s.new)];
+  const strong = order(d.buys.filter(s => !s.caution)), careful = order(d.buys.filter(s => s.caution));
+  return [
+    el("h2", null, "Strong buys"),
+    el("p", null, strong.length ? "Best mix of cheap and good first. Tap a price to copy it for your limit order, or a name for the numbers." : "Nothing passes every check today."),
+    strong.length && el("ul", null, strong.map(buyRow)),
+    careful.length && [el("h2", null, "Look closer first"), el("p", null, "Cheap on paper, but with something to check before you buy."), el("ul", null, careful.map(buyRow))],
+    d.dropped.length && [el("h2", null, "No longer a buy"), el("p", null, d.dropped.join(", "))],
+  ];
+}
+
+/* ---------- You own ---------- */
+function ownRow(h) {
+  const facts = [
+    h.shares != null && ["Shares", null, h.shares.toLocaleString("en-GB", { maximumFractionDigits: 4 })], h.paid != null && ["Average price paid", null, cash(h.paid, h.currency)],
+    h.close != null && ["Last close", null, cash(h.close)], h.value != null && h.cost != null && ["Gain or loss", null, (h.value > h.cost ? "+" : "") + cash(h.value - h.cost, h.money)],
+    h.sell_above != null && ["Counts as overvalued above", "One of the things that sets off a sell signal", cash(h.sell_above)], ...numbers(h)];
+  const [b, p] = expander("h" + h.ticker, [el("span", { class: "name" }, h.name), el("span", { class: "sub" }, h.ticker + (h.sell.length ? "" : h.cant_check ? ", can't check" : ", no sell signal"))], more(facts));
+  const side = h.gain == null ? null : el("span", { class: h.gain >= 0 ? "up" : "down" }, pct(h.gain, true, 1));
+  return el("li", null, el("div", { class: "row" }, b, el("div", { class: "worth" }, el("b", null, h.value != null ? cash(h.value, h.money) : h.close != null ? cash(h.close) : "n/a"), side)),
+    h.sell.length > 0 && el("p", { class: "why" }, h.sell.map(r => r[0].toUpperCase() + r.slice(1)).join(". ") + "."),
+    h.cant_check && el("p", { class: "why" }, "No sell signals for this one: " + h.cant_check + "."), p);
+}
+function viewOwn(d) {
+  const sell = d.holdings.filter(h => h.sell.length), keep = d.holdings.filter(h => !h.sell.length), sums = {};
+  for (const h of d.holdings) if (h.value != null && h.cost != null) { const s = sums[h.money] ||= { v: 0, c: 0 }; s.v += h.value; s.c += h.cost; }
+  if (!d.holdings.length) return [el("h2", null, d.linked ? "You don't own any shares yet" : "Trading 212 isn't linked yet"),
+    el("p", null, d.linked ? "Shares you buy on Trading 212 show up here after the next morning run." : "Add T212_KEY and T212_SECRET to your repository's secrets on GitHub, then run Morning stock signals again.")];
+  return [
+    Object.entries(sums).map(([m, s]) => el("div", { class: "total" }, el("b", null, cash(s.v, m)),
+      el("span", { class: s.v >= s.c ? "up" : "down" }, `${s.v >= s.c ? "Up" : "Down"} ${cash(Math.abs(s.v - s.c), m)} (${pct(Math.abs(s.v / s.c - 1), false, 1)})`))),
+    d.holdings_from && el("p", { class: "lead" }, "From Trading 212 at " + new Date(d.holdings_from).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + " on " + date(d.holdings_from) + "."),
+    sell.length > 0 && [el("h2", null, "Sell signals"), el("ul", null, sell.map(ownRow))],
+    keep.length > 0 && [el("h2", null, sell.length ? "Everything else" : "Nothing to sell"), el("ul", null, keep.map(ownRow))],
+  ];
+}
+
+/* ---------- Results ---------- */
+function viewResults(d) {
+  const r = d.record, mean = k => r.reduce((a, x) => a + x[k], 0) / r.length, beat = r.filter(x => x.stock > x.market).length;
+  if (!r.length) return [el("h2", null, "No results yet"), el("p", null, "Every strong buy is logged on the day it's announced. How each has done against the US market shows here from the next trading day.")];
+  return [
+    el("h2", null, `${beat} of ${r.length} ahead of the market`),
+    el("p", null, `The average signal is ${pct(mean("stock"), true, 1)}, against ${pct(mean("market"), true, 1)} for the S&P 500 over the same days, before dividends. It'll take a year or more before this means much.`),
+    el("table", null, el("thead", null, el("tr", null, el("th", { scope: "col" }, "Signal"), el("th", { scope: "col" }, "Stock"), el("th", { scope: "col" }, "S&P 500"))),
+      el("tbody", null, [...r].reverse().map(x => el("tr", null, el("td", null, x.ticker, el("small", null, date(x.date, { day: "numeric", month: "short", year: "numeric" }))),
+        el("td", { class: x.stock > x.market ? "up" : "down" }, pct(x.stock, true, 1)), el("td", null, pct(x.market, true, 1)))))),
+  ];
+}
+
+/* ---------- Putting it on screen ---------- */
+function draw() {
+  $("setup").hidden = !!link; $("app").hidden = !link;
+  if (!link) return;
+  const d = data, n = $("notice"), sells = d ? d.holdings.filter(h => h.sell.length).length : 0, fresh = d ? d.buys.filter(s => s.new && !s.caution).length : 0;
+  $("top").className = "top" + (sells ? " sell" : fresh ? " buy" : "");
+  const tint = getComputedStyle($("top")).backgroundColor;
+  document.querySelector("meta[name=theme-color]").content = tint;
+  const news = [sells && plural(sells, "sell signal"), fresh && plural(fresh, "new strong buy")].filter(Boolean);
+  $("news").replaceChildren(...(news.length ? news.map((t, i) => el("span", null, t + (i < news.length - 1 ? ", " : ""))) : [d ? "Nothing new today" : "Getting your signals"]));
+  $("when").textContent = d ? `Checked ${date(d.updated)}, using ${date(d.price_day, { weekday: "long" })}'s closing prices.` : "";
+  const old = d && (Date.now() - new Date(d.updated)) / 36e5 > 80, lines = [];
+  if (problem) lines.push(el("p", null, problem.text + (d ? " Showing the last signals this phone has. " : " "), problem.token && el("button", { onclick: relink }, "Enter a new token")));
+  if (old) lines.push(el("p", null, "These signals are several days old, so the prices are out of date. Check Morning stock signals is still running, under Actions on GitHub."));
+  if (d && d.holdings_trouble) lines.push(el("p", null, "Your holdings: " + d.holdings_trouble));
+  n.hidden = !lines.length; n.replaceChildren(...lines);
+  for (const t of ["buy", "own", "results"]) $("t-" + t).setAttribute("aria-selected", String(t === tab));
+  $("t-own").replaceChildren("You own", ...(sells ? [el("span", { class: "count", "aria-label": plural(sells, "sell signal") }, String(sells))] : []));
+  const parts = d ? { buy: viewBuy, own: viewOwn, results: viewResults }[tab](d) : [];
+  $("view").replaceChildren(...parts.flat(3).filter(x => x instanceof Node), el("div", { class: "foot" }, d && el("p", null, `${d.looked_at.toLocaleString("en-GB")} US companies checked.`), el("button", { onclick: unlink }, "Unlink this phone")));
+}
+let busy = false;
+async function refresh(say) {
+  if (!link || busy) return;
+  busy = true; $("refresh").setAttribute("aria-busy", "true");
+  try { const d = await load(link); const same = data && data.updated === d.updated; data = d; problem = null; store.set("last", d); if (say) toast(same ? "Already up to date" : "Updated"); }
+  catch (e) { problem = e.text ? e : { text: "Something went wrong showing your signals." }; }
+  busy = false; $("refresh").removeAttribute("aria-busy"); draw();
+}
+function relink() { const l = link; link = null; draw(); $("owner").value = l.owner; $("repo").value = l.repo; $("token").value = ""; $("token").focus(); }
+function unlink() { link = data = problem = null; store.drop("link"); store.drop("last"); $("token").value = ""; draw(); scrollTo(0, 0); toast("This phone is unlinked"); }
+
+$("form").onsubmit = async ev => {
+  ev.preventDefault();
+  const l = { token: $("token").value.trim(), owner: $("owner").value.trim(), repo: $("repo").value.trim() }, go = $("go");
+  go.disabled = true; go.textContent = "Checking"; $("err").hidden = true;
+  try { data = await load(l); link = l; problem = null; store.set("link", l); store.set("last", data); $("token").value = ""; draw(); scrollTo(0, 0); }
+  catch (e) { $("err").textContent = e.text || "Something went wrong. Try again."; $("err").hidden = false; }
+  go.disabled = false; go.textContent = "Link this phone";
+};
+for (const t of ["buy", "own", "results"]) $("t-" + t).onclick = () => { tab = t; draw(); scrollTo(0, 0); };
+$("refresh").onclick = () => refresh(true);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+if (location.hostname.endsWith(".github.io")) $("owner").value = location.hostname.split(".")[0];
+$("make").href = "https://github.com/settings/personal-access-tokens/new?name=Stock+signals+phone&description=Lets+my+phone+read+my+stock+signals&expires_in=365&contents=read";
+$("repo").oninput = () => { $("pick").textContent = $("repo").value || "stock-signals"; };
+if (data && !Array.isArray(data.buys)) data = null;
+draw(); refresh();
+</script>
+</body>
+</html>
